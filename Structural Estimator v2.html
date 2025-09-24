@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>โปรแกรมประมาณขนาดโครงสร้างเหล็ก | วสท. (ฉบับสมบูรณ์)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #1e3a8a; /* Blue-900 */
+            --secondary-color: #1d4ed8; /* Blue-700 */
+            --accent-color: #3b82f6; /* Blue-500 */
+            --success-color: #16a34a; /* Green-600 */
+            --warning-color: #f59e0b; /* Amber-500 */
+            --danger-color: #dc2626; /* Red-600 */
+        }
+        body { font-family: 'Sarabun', sans-serif; background-color: #f1f5f9; }
+        .calc-label { @apply text-sm font-medium text-slate-500; }
+        .calc-value { @apply text-base font-bold text-slate-800; }
+        .calc-unit { @apply text-xs text-slate-500 ml-1; }
+        .viz-container { @apply flex flex-col items-center justify-center p-2 bg-white rounded-lg min-h-[200px] md:min-h-[250px] relative border border-slate-200 shadow-sm; }
+        .check-result { @apply text-center text-sm font-semibold; }
+        .check-pass { @apply text-success-color; }
+        .check-fail { @apply text-danger-color; }
+        .util-bar-bg { @apply w-full bg-slate-200 rounded-full h-2.5; }
+        .util-bar { @apply bg-blue-600 h-2.5 rounded-full transition-all duration-500; }
+        .util-bar.high { @apply bg-warning-color; }
+        .util-bar.fail { @apply bg-danger-color; }
+        .input-error { @apply border-danger-color ring-2 ring-danger-color/50; }
+
+        @media print {
+            body > .main-container { display: none !important; }
+            #print-report-container { display: block !important; }
+        }
+        #results-section {
+            transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+        }
+        .fade-in {
+            opacity: 1 !important;
+            transform: translateY(0) !important;
+        }
+        details summary { list-style: none; }
+        details summary::-webkit-details-marker { display: none; }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-6xl bg-white rounded-2xl shadow-2xl p-6 md:p-8 space-y-8 main-container">
+        <!-- Header -->
+        <header class="text-center border-b border-slate-200 pb-6">
+            <div class="flex justify-center items-center gap-4">
+                <svg class="w-12 h-12 text-primary" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M22 9.98V14H20V9.98L18.48 9.22L17.52 11L12 8.24L6.48 11L5.52 9.22L4 9.98V14H2V9.98L12 5L22 9.98ZM12 12.5L15.93 14.24L15 16L12 14.5L9 16L8.07 14.24L12 12.5ZM2 15H4V20H2V15ZM5 15H9V20H5V15ZM10 15H14V20H10V15ZM15 15H19V20H15V15ZM20 15H22V20H20V15Z"/></svg>
+                <div>
+                    <h1 class="text-3xl md:text-4xl font-bold text-primary">Structural Steel Estimator</h1>
+                    <p class="text-slate-500 mt-1">โปรแกรมประมาณขนาดโครงสร้างเหล็ก (ฉบับปรับปรุงตามหลักวิศวกรรม)</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Input Form -->
+        <div class="bg-white p-6 rounded-lg max-w-4xl mx-auto">
+            <form id="calculator-form" class="space-y-6">
+                <!-- Geometry Inputs -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div>
+                        <label for="span" class="block text-sm font-medium text-slate-700 mb-1">ความยาวช่วงคาน (L), m</label>
+                        <input type="number" id="span" value="6.0" step="0.1" class="w-full px-4 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-accent-color" required>
+                    </div>
+                    <div>
+                        <label for="column-height" class="block text-sm font-medium text-slate-700 mb-1">ความสูงของเสา (H), m</label>
+                        <input type="number" id="column-height" value="3.5" step="0.1" class="w-full px-4 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-accent-color" required>
+                    </div>
+                     <div>
+                        <label for="trib-width" class="block text-sm font-medium text-slate-700 mb-1">ระยะห่างคาน (B), m</label>
+                        <input type="number" id="trib-width" value="5.0" step="0.1" class="w-full px-4 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-accent-color" required>
+                    </div>
+                    <div>
+                        <label for="num-floors" class="block text-sm font-medium text-slate-700 mb-1">จำนวนชั้นที่คานรับ</label>
+                        <input type="number" id="num-floors" value="1" step="1" class="w-full px-4 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-accent-color" required>
+                    </div>
+                </div>
+                <!-- Load and Material Inputs -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 border-t pt-6">
+                    <div>
+                         <label for="sdl" class="block text-sm font-medium text-slate-700 mb-1">น้ำหนักพื้น/วัสดุปิดผิว (SDL)</label>
+                        <input type="number" id="sdl" value="250" step="10" class="w-full px-4 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-accent-color" required>
+                    </div>
+                    <div>
+                        <label for="live-load" class="block text-sm font-medium text-slate-700 mb-1">น้ำหนักบรรทุกจร (LL)</label>
+                        <select id="live-load" class="w-full px-4 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-accent-color">
+                            <option value="200">อาคารพักอาศัย (200 kg/m²)</option>
+                            <option value="300">สำนักงาน (300 kg/m²)</option>
+                            <option value="400">อาคารพาณิชย์ (400 kg/m²)</option>
+                        </select>
+                    </div>
+                     <div>
+                        <label for="steel-grade" class="block text-sm font-medium text-slate-700 mb-1">เกรดเหล็ก (Steel Grade)</label>
+                        <select id="steel-grade" class="w-full px-4 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-accent-color">
+                            <option value="2450">SS400 (Fy = 2450 ksc)</option>
+                            <option value="3250">SM490 (Fy = 3250 ksc)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="roof-type" class="block text-sm font-medium text-slate-700 mb-1">ประเภทหลังคา (ชั้นบนสุด)</label>
+                        <select id="roof-type" class="w-full px-4 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-accent-color">
+                            <option value="metal-sheet">หลังคาเมทัลชีท (DL ≈ 25)</option>
+                            <option value="concrete-tile">หลังคากระเบื้องคอนกรีต (DL ≈ 55)</option>
+                        </select>
+                    </div>
+                     <div>
+                        <label for="k-factor" class="block text-sm font-medium text-slate-700 mb-1">ค่า K ของเสา (Column K)</label>
+                        <select id="k-factor" class="w-full px-4 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-accent-color">
+                            <option value="1.0">ปลาย 2 ข้างเป็นจุดหมุน (K=1.0)</option>
+                            <option value="1.2">เสาในโครงข้อแข็ง (K ≈ 1.2)</option>
+                            <option value="2.0">ปลายยึดแน่น-ปลายอิสระ (K=2.0)</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-gradient-to-r from-secondary-color to-accent-color text-white font-bold py-3 px-4 rounded-md hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent-color transition transform hover:scale-105 active:scale-100">
+                    คำนวณขนาดที่แนะนำ
+                </button>
+                <div id="error-message" class="hidden text-center text-red-600 bg-red-50 p-3 rounded-md text-sm"></div>
+            </form>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results-section" class="space-y-8 pt-8 border-t border-slate-200 opacity-0 transform -translate-y-5 hidden">
+            <div class="flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-primary">ผลการวิเคราะห์และตรวจสอบ</h2>
+                <button id="print-button" class="bg-slate-700 text-white font-bold py-2 px-4 rounded-lg hover:bg-slate-800 transition-colors flex items-center gap-2 shadow-md transform hover:scale-105 active:scale-95">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5 4v3H4a2 2 0 00-2 2v6a2 2 0 002 2h12a2 2 0 002-2V9a2 2 0 00-2-2h-1V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm8 0H7v3h6V4zm0 8H7v4h6v-4z" clip-rule="evenodd" /></svg>
+                    พิมพ์รายงาน
+                </button>
+            </div>
+            <!-- Selection and Visualization -->
+            <!-- ... (The rest of the result section remains largely the same) ... -->
+             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+                 <div class="bg-blue-50 border border-blue-200 rounded-lg p-5">
+                    <label for="beam-select" class="block text-base font-semibold text-blue-800 mb-2">ขนาดคาน (Beam) ที่เลือก</label>
+                    <select id="beam-select" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-accent-color transition" disabled></select>
+                    <p class="text-xs text-slate-500 mt-2">ขนาดที่แนะนำเบื้องต้น: <span id="recommended-beam" class="font-semibold">-</span></p>
+                </div>
+                <div class="bg-green-50 border border-green-200 rounded-lg p-5">
+                     <label for="column-select" class="block text-base font-semibold text-green-800 mb-2">ขนาดเสา (Column) ที่เลือก</label>
+                    <select id="column-select" class="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-green-500 transition" disabled></select>
+                     <p class="text-xs text-slate-500 mt-2">ขนาดที่แนะนำเบื้องต้น: <span id="recommended-column" class="font-semibold">-</span></p>
+                </div>
+            </div>
+
+            <div id="details-section" class="space-y-4 pt-6">
+                <h3 class="text-xl font-semibold text-primary mb-4 text-center">ภาพประกอบและรายละเอียดทางเทคนิค</h3>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-1 grid grid-rows-2 gap-6">
+                        <div class="space-y-2 bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
+                            <h4 class="font-bold text-center text-primary text-lg mb-2">การตรวจสอบคาน (Beam Check)</h4>
+                            <details class="rounded-lg bg-slate-50 p-2 text-sm" open>
+                                <summary class="font-semibold cursor-pointer flex justify-between items-center"><span>การดัดงอ (Bending)</span><span id="bending-check-result" class="check-result">-</span></summary>
+                                <div class="mt-2 grid grid-cols-2 items-center"><div class="calc-label">M<sub>max</sub></div><div class="calc-value text-right" id="bending-moment">-</div></div>
+                                <div class="grid grid-cols-2 items-center"><div class="calc-label">S<sub>req</sub></div><div class="calc-value text-right" id="s-required">-</div></div>
+                                <div class="grid grid-cols-2 items-center"><div class="calc-label">S<sub>prov</sub></div><div class="calc-value text-right text-blue-600" id="s-provided">-</div></div>
+                                <div class="mt-2"><div id="bending-util-bar" class="util-bar-bg"><div class="util-bar"></div></div></div>
+                            </details>
+                            <details class="rounded-lg bg-slate-50 p-2 text-sm" open>
+                                <summary class="font-semibold cursor-pointer flex justify-between items-center"><span>แรงเฉือน (Shear)</span><span id="shear-check-result" class="check-result">-</span></summary>
+                                <div class="mt-2 grid grid-cols-2 items-center"><div class="calc-label">V<sub>max</sub></div><div class="calc-value text-right" id="shear-force">-</div></div>
+                                <div class="grid grid-cols-2 items-center"><div class="calc-label">V<sub>allow</sub></div><div class="calc-value text-right text-blue-600" id="v-allowable">-</div></div>
+                                 <div class="mt-2"><div id="shear-util-bar" class="util-bar-bg"><div class="util-bar"></div></div></div>
+                            </details>
+                            <details class="rounded-lg bg-slate-50 p-2 text-sm" open>
+                                <summary class="font-semibold cursor-pointer flex justify-between items-center"><span>การโก่งตัว (Deflection)</span><span id="deflection-check-result" class="check-result">-</span></summary>
+                                <div class="mt-2 grid grid-cols-2 items-center"><div class="calc-label">&delta;<sub>actual</sub></div><div class="calc-value text-right" id="deflection-actual">-</div></div>
+                                <div class="grid grid-cols-2 items-center"><div class="calc-label">&delta;<sub>allow</sub> (L/300)</div><div class="calc-value text-right text-blue-600" id="deflection-allowable">-</div></div>
+                                <div class="mt-2"><div id="deflection-util-bar" class="util-bar-bg"><div class="util-bar"></div></div></div>
+                            </details>
+                            <div class="text-center pt-3 border-t mt-3"><div class="calc-label">ผลการตรวจสอบโดยรวม (คาน)</div><div id="beam-check-overall" class="mt-1 font-bold text-2xl p-1 rounded-md">-</div></div>
+                        </div>
+                         <div class="space-y-3 bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
+                            <h4 class="font-bold text-center text-primary text-lg mb-2">การตรวจสอบเสา (Column Check)</h4>
+                            <div class="grid grid-cols-2 items-center"><div class="calc-label">แรงอัดสูงสุด (P<sub>u</sub>)</div><div class="calc-value text-right" id="axial-load">-</div></div>
+                            <div class="grid grid-cols-2 items-center"><div class="calc-label">กำลังรับแรงอัด (P<sub>allow</sub>)</div><div class="calc-value text-right text-green-600" id="allowable-axial-load">-</div></div>
+                            <div class="mt-2 mb-2"><div id="axial-util-bar" class="util-bar-bg"><div class="util-bar"></div></div></div>
+                            <hr class="my-2">
+                            <div class="grid grid-cols-2 items-center text-xs"><div class="calc-label">อัตราส่วนความชะลูด (KL/r)</div><div class="calc-value text-right" id="slenderness-ratio">-</div></div>
+                            <div class="grid grid-cols-2 items-center text-xs"><div class="calc-label">หน่วยแรงอัดที่ยอมให้ (F<sub>a</sub>)</div><div class="calc-value text-right" id="allowable-axial-stress">-</div></div>
+                            <div class="text-center pt-3 border-t mt-3"><div class="calc-label">ผลการตรวจสอบ (เสา)</div><div id="column-check-result" class="mt-1 font-bold text-2xl p-1 rounded-md">-</div></div>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div class="viz-container border-slate-200 sm:col-span-2"><div id="building-visualization-svg"></div></div>
+                        <div class="viz-container border-blue-200"><div id="beam-cross-section-svg"></div></div>
+                        <div class="viz-container border-green-200"><div id="column-cross-section-svg"></div></div>
+                        <p id="viz-placeholder" class="sm:col-span-2 text-center text-slate-500 my-auto">กรุณากรอกข้อมูลและกดคำนวณเพื่อแสดงภาพ</p>
+                    </div>
+                </div>
+            </div>
+
+             <footer class="text-center border-t pt-6 text-sm text-slate-500">
+                <p><strong>ข้อควรระวัง:</strong> โปรแกรมนี้ใช้สำหรับการประมาณการเบื้องต้นสำหรับ **'โครงสร้างรับแรงในแนวดิ่ง (Gravity Load)'** เท่านั้น โดยมีสมมติฐานเป็นคานช่วงเดี่ยว (Simply Supported) และยัง **ไม่ได้พิจารณาแรงด้านข้าง** เช่น แรงลม หรือแรงแผ่นดินไหว</p>
+                <p>ห้ามนำผลลัพธ์ไปใช้อ้างอิงในการก่อสร้างจริงโดยไม่ผ่านการตรวจสอบและรับรองจากวิศวกรผู้ออกแบบที่ได้รับใบอนุญาต</p>
+                <p class="mt-2">Developed by Tumzeed | Enhanced by Gemini AI</p>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Container for the printable report -->
+    <div id="print-report-container" class="hidden"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // --- DATABASE OF STEEL PROFILES ---
+            const steelProfiles = {
+                'WF 150x75x5x7':   { type: 'beam', h: 150, b: 75, tw: 5, tf: 7, A: 21.45, i_x: 703, s_x: 93.8, r_x: 5.73, weight: 16.8 },
+                'WF 200x100x5.5x8':{ type: 'beam', h: 200, b: 100, tw: 5.5, tf: 8, A: 27.63, i_x: 1840, s_x: 184, r_x: 8.16, weight: 21.7 },
+                'WF 250x125x6x9':  { type: 'beam', h: 250, b: 125, tw: 6, tf: 9, A: 37.66, i_x: 4430, s_x: 354, r_x: 10.8, weight: 29.6 },
+                'WF 300x150x6.5x9':{ type: 'beam', h: 300, b: 150, tw: 6.5, tf: 9, A: 46.78, i_x: 8810, s_x: 587, r_x: 13.7, weight: 36.7 },
+                'WF 350x175x7x11': { type: 'beam', h: 350, b: 175, tw: 7, tf: 11, A: 63.53, i_x: 15100, s_x: 719, r_x: 15.4, weight: 49.9 },
+                'WF 400x200x8x13': { type: 'beam', h: 400, b: 200, tw: 8, tf: 13, A: 78.08, i_x: 22600, s_x: 1130, r_x: 17.0, weight: 61.3 },
+                'WF 450x200x9x14': { type: 'beam', h: 450, b: 200, tw: 9, tf: 14, A: 89.28, i_x: 35300, s_x: 1570, r_x: 19.9, weight: 70.1 },
+                'WF 500x200x10x16':{ type: 'beam', h: 500, b: 200, tw: 10, tf: 16, A: 106.5, i_x: 51800, s_x: 2070, r_x: 22.0, weight: 83.6 },
+                'H 100x100x6x8':   { type: 'column', h: 100, b: 100, tw: 6, tf: 8, A: 21.87, i_x: 411, s_x: 82.1, r_x: 4.33, weight: 17.2 },
+                'H 150x150x7x10':  { type: 'column', h: 150, b: 150, tw: 7, tf: 10, A: 40.18, i_x: 1770, s_x: 236, r_x: 6.64, weight: 31.5 },
+                'H 200x200x8x12':  { type: 'column', h: 200, b: 200, tw: 8, tf: 12, A: 63.53, i_x: 4160, s_x: 416, r_x: 8.09, weight: 49.9 },
+                'H 250x250x9x14':  { type: 'column', h: 250, b: 250, tw: 9, tf: 14, A: 92.18, i_x: 10700, s_x: 855, r_x: 10.8, weight: 72.4 },
+                'H 300x300x10x15': { type: 'column', h: 300, b: 300, tw: 10, tf: 15, A: 118.4, i_x: 21900, s_x: 1460, r_x: 13.6, weight: 93.0 },
+                'H 350x350x12x19': { type: 'column', h: 350, b: 350, tw: 12, tf: 19, A: 173.9, i_x: 43400, s_x: 2480, r_x: 15.8, weight: 137.0 },
+            };
+            const allProfiles = Object.keys(steelProfiles);
+
+            let calculationParams = {};
+            let lastInputs = {};
+
+            const form = document.getElementById('calculator-form');
+            const resultsSection = document.getElementById('results-section');
+            const beamSelect = document.getElementById('beam-select');
+            const columnSelect = document.getElementById('column-select');
+            const errorMessageDiv = document.getElementById('error-message');
+            const printButton = document.getElementById('print-button');
+
+            function populateDropdown(selectElement, items) {
+                selectElement.innerHTML = '';
+                items.forEach(item => {
+                    const option = document.createElement('option');
+                    option.value = item;
+                    option.textContent = item;
+                    selectElement.appendChild(option);
+                });
+            }
+            populateDropdown(beamSelect, allProfiles);
+            populateDropdown(columnSelect, allProfiles);
+            
+            function validateForm() {
+                let isValid = true;
+                let errorMessages = [];
+                const inputsToValidate = [
+                    { id: 'span', name: 'ความยาวช่วงคาน' },
+                    { id: 'column-height', name: 'ความสูงของเสา' },
+                    { id: 'trib-width', name: 'ระยะห่างคาน' },
+                    { id: 'num-floors', name: 'จำนวนชั้น' },
+                    { id: 'sdl', name: 'น้ำหนักพื้น' },
+                ];
+
+                inputsToValidate.forEach(inputInfo => {
+                    const inputElement = document.getElementById(inputInfo.id);
+                    inputElement.classList.remove('input-error');
+                    const value = parseFloat(inputElement.value);
+                    if (isNaN(value) || value <= 0) {
+                        isValid = false;
+                        errorMessages.push(`${inputInfo.name}ต้องเป็นตัวเลขที่มากกว่า 0`);
+                        inputElement.classList.add('input-error');
+                    }
+                });
+
+                if (!isValid) {
+                    errorMessageDiv.innerHTML = errorMessages.join('<br>');
+                    errorMessageDiv.classList.remove('hidden');
+                } else {
+                    errorMessageDiv.classList.add('hidden');
+                }
+                return isValid;
+            }
+
+            form.addEventListener('submit', function(event) {
+                event.preventDefault();
+                if (!validateForm()) return;
+                
+                lastInputs = {
+                    span: parseFloat(document.getElementById('span').value),
+                    colHeight: parseFloat(document.getElementById('column-height').value),
+                    tribWidth: parseFloat(document.getElementById('trib-width').value),
+                    numFloors: parseInt(document.getElementById('num-floors').value),
+                    sdl: parseFloat(document.getElementById('sdl').value),
+                    liveLoad: parseFloat(document.getElementById('live-load').value),
+                    liveLoadText: document.getElementById('live-load').options[document.getElementById('live-load').selectedIndex].text,
+                    roofType: document.getElementById('roof-type').value,
+                    roofTypeText: document.getElementById('roof-type').options[document.getElementById('roof-type').selectedIndex].text,
+                    Fy: parseFloat(document.getElementById('steel-grade').value),
+                    FyText: document.getElementById('steel-grade').options[document.getElementById('steel-grade').selectedIndex].text,
+                    K: parseFloat(document.getElementById('k-factor').value),
+                    KText: document.getElementById('k-factor').options[document.getElementById('k-factor').selectedIndex].text,
+                };
+                
+                const E = 2.04e6;
+                const Fb = 0.6 * lastInputs.Fy;
+                const Fv = 0.4 * lastInputs.Fy;
+                
+                let w_beam = (lastInputs.sdl + lastInputs.liveLoad) * lastInputs.tribWidth;
+                let M_max_initial = (w_beam * Math.pow(lastInputs.span, 2)) / 8;
+                let S_req_initial = (M_max_initial * 100) / Fb;
+                let preliminaryBeam = allProfiles.find(name => steelProfiles[name].s_x >= S_req_initial);
+                let beamSelfWeight = preliminaryBeam ? steelProfiles[preliminaryBeam].weight : 50;
+                
+                w_beam += beamSelfWeight;
+                const M_max = (w_beam * Math.pow(lastInputs.span, 2)) / 8;
+                const V_max = (w_beam * lastInputs.span) / 2;
+                const S_req = (M_max * 100) / Fb;
+                const delta_allow = (lastInputs.span * 100) / 300;
+                
+                const tributaryArea = lastInputs.tribWidth * lastInputs.span;
+                const floorLoad = (lastInputs.sdl + lastInputs.liveLoad) * tributaryArea;
+                const roofDeadLoad = (lastInputs.roofType === 'metal-sheet') ? 25 : 55;
+                const roofLiveLoad = 30;
+                const roofLoad = (roofDeadLoad + roofLiveLoad) * tributaryArea;
+                const P_total = (floorLoad * lastInputs.numFloors) + roofLoad;
+                
+                calculationParams = { ...lastInputs, E, Fb, Fv, w_beam, M_max, V_max, S_req, delta_allow, P_total };
+                
+                let recommendedBeam = allProfiles.find(name => checkBeam(name, calculationParams)) || 'ปรึกษาวิศวกร';
+                let recommendedColumn = allProfiles.find(name => checkColumn(name, calculationParams)) || 'ปรึกษาวิศวกร';
+                
+                document.getElementById('bending-moment').innerHTML = `${M_max.toLocaleString(undefined, {maximumFractionDigits:0})} <span class="calc-unit">kg-m</span>`;
+                document.getElementById('s-required').innerHTML = `${S_req.toLocaleString(undefined, {maximumFractionDigits:1})} <span class="calc-unit">cm³</span>`;
+                document.getElementById('shear-force').innerHTML = `${V_max.toLocaleString(undefined, {maximumFractionDigits:0})} <span class="calc-unit">kg</span>`;
+                document.getElementById('deflection-allowable').innerHTML = `${delta_allow.toLocaleString(undefined, {maximumFractionDigits:2})} <span class="calc-unit">cm</span>`;
+                document.getElementById('axial-load').innerHTML = `${P_total.toLocaleString(undefined, {maximumFractionDigits:0})} <span class="calc-unit">kg</span>`;
+                
+                document.getElementById('recommended-beam').textContent = recommendedBeam;
+                document.getElementById('recommended-column').textContent = recommendedColumn;
+                beamSelect.value = recommendedBeam;
+                columnSelect.value = recommendedColumn;
+                beamSelect.disabled = false;
+                columnSelect.disabled = false;
+                
+                updateBeamVisuals();
+                updateColumnVisuals();
+                document.getElementById('building-visualization-svg').innerHTML = drawBuildingExample(lastInputs.numFloors, lastInputs.roofType);
+                
+                resultsSection.classList.remove('hidden');
+                setTimeout(() => resultsSection.classList.add('fade-in'), 10);
+                document.getElementById('viz-placeholder').style.display = 'none';
+
+                if(window.innerWidth < 768) { resultsSection.scrollIntoView({ behavior: 'smooth' }); }
+            });
+
+            function checkBeam(beamName, params) { /* ... (same as before) ... */ }
+            function checkColumn(colName, params) { /* ... (same as before) ... */ }
+            function calculateAllowableAxialStress(profile, L, K, Fy, E) { /* ... (same as before) ... */ }
+            function updateUtilizationBar(barId, ratio) { /* ... (same as before) ... */ }
+            function updateBeamVisuals() { /* ... (same as before) ... */ }
+            function updateColumnVisuals() { /* ... (same as before) ... */ }
+            function drawBuildingExample(floors, roofType) { /* ... (same as before) ... */ }
+            function drawCrossSection(profileName) { /* ... (same as before) ... */ }
+            // Helper functions from previous snippet that are unchanged
+            function checkBeam(beamName, params) {
+                const profile = steelProfiles[beamName];
+                if (!profile) return false;
+                const { S_req, V_max, delta_allow, Fv, E, w_beam, span } = params;
+                const V_allow = Fv * (profile.h/10 * profile.tw/10);
+                const delta_actual = (5 * (w_beam/100) * Math.pow(span*100, 4)) / (384 * E * profile.i_x);
+                return profile.s_x >= S_req && V_allow >= V_max && delta_actual <= delta_allow;
+            }
+            function checkColumn(colName, params) {
+                const profile = steelProfiles[colName];
+                if (!profile) return false;
+                const { P_total, Fy, E, K, colHeight } = params;
+                const { Fa } = calculateAllowableAxialStress(profile, colHeight, K, Fy, E);
+                const P_allow = Fa * profile.A;
+                return P_allow >= P_total;
+            }
+            function calculateAllowableAxialStress(profile, L, K, Fy, E) {
+                const L_cm = L * 100;
+                const KL_r = (K * L_cm) / profile.r_x;
+                const Cc = Math.sqrt((2 * Math.PI**2 * E) / Fy);
+                let Fa;
+                if (KL_r <= Cc) {
+                    const term1 = 1 - (KL_r**2 / (2 * Cc**2));
+                    const fs = (5/3) + (3 * KL_r / (8 * Cc)) - (KL_r**3 / (8 * Cc**3));
+                    Fa = (term1 * Fy) / fs;
+                } else {
+                    Fa = (12 * Math.PI**2 * E) / (23 * KL_r**2);
+                }
+                return { KL_r, Fa };
+            }
+            function updateUtilizationBar(barId, ratio) {
+                const bar = document.querySelector(`#${barId} > div`);
+                if (!bar) return;
+                const percentage = Math.min(ratio * 100, 100);
+                bar.style.width = `${percentage}%`;
+                bar.className = 'util-bar'; // Reset classes
+                if (ratio > 1.0) bar.classList.add('fail');
+                else if (ratio > 0.85) bar.classList.add('high');
+            }
+             function updateBeamVisuals() {
+                const selectedBeamName = beamSelect.value;
+                const profile = steelProfiles[selectedBeamName]; if (!profile || !calculationParams.S_req) return;
+                const { S_req, V_max, delta_allow, Fv, E, w_beam, span } = calculationParams;
+                
+                document.getElementById('s-provided').innerHTML = `${profile.s_x.toLocaleString()} <span class="calc-unit">cm³</span>`;
+                const V_allowable = Fv * (profile.h / 10 * profile.tw / 10);
+                document.getElementById('v-allowable').innerHTML = `${V_allowable.toLocaleString(undefined, {maximumFractionDigits:0})} <span class="calc-unit">kg</span>`;
+                const delta_actual = (5 * (w_beam/100) * Math.pow(span*100, 4)) / (384 * E * profile.i_x);
+                document.getElementById('deflection-actual').innerHTML = `${delta_actual.toLocaleString(undefined, {maximumFractionDigits:2})} <span class="calc-unit">cm</span>`;
+
+                const isBendingOK = profile.s_x >= S_req;
+                const isShearOK = V_allowable >= V_max;
+                const isDeflectionOK = delta_actual <= delta_allow;
+                
+                document.getElementById('bending-check-result').innerHTML = isBendingOK ? '<span class="check-pass">ผ่าน</span>' : '<span class="check-fail">ไม่ผ่าน</span>';
+                document.getElementById('shear-check-result').innerHTML = isShearOK ? '<span class="check-pass">ผ่าน</span>' : '<span class="check-fail">ไม่ผ่าน</span>';
+                document.getElementById('deflection-check-result').innerHTML = isDeflectionOK ? '<span class="check-pass">ผ่าน</span>' : '<span class="check-fail">ไม่ผ่าน</span>';
+
+                updateUtilizationBar('bending-util-bar', S_req / profile.s_x);
+                updateUtilizationBar('shear-util-bar', V_max / V_allowable);
+                updateUtilizationBar('deflection-util-bar', delta_actual / delta_allow);
+
+                const overallEl = document.getElementById('beam-check-overall');
+                if (isBendingOK && isShearOK && isDeflectionOK) {
+                    overallEl.textContent = 'ผ่าน'; overallEl.className = 'mt-1 font-bold text-2xl p-1 rounded-md text-success-color';
+                } else {
+                    overallEl.textContent = 'ไม่ผ่าน'; overallEl.className = 'mt-1 font-bold text-2xl p-1 rounded-md text-danger-color';
+                }
+                document.getElementById('beam-cross-section-svg').innerHTML = drawCrossSection(selectedBeamName);
+            }
+            function updateColumnVisuals() {
+                const selectedColName = columnSelect.value;
+                const profile = steelProfiles[selectedColName]; if (!profile || !calculationParams.P_total) return;
+                const { P_total, Fy, E, K, colHeight } = calculationParams;
+
+                const { KL_r, Fa } = calculateAllowableAxialStress(profile, colHeight, K, Fy, E);
+                const P_allowable = Fa * profile.A;
+
+                document.getElementById('slenderness-ratio').innerHTML = `${KL_r.toLocaleString(undefined, {maximumFractionDigits:1})}`;
+                document.getElementById('allowable-axial-stress').innerHTML = `${Fa.toLocaleString(undefined, {maximumFractionDigits:0})} <span class="calc-unit">ksc</span>`;
+                document.getElementById('allowable-axial-load').innerHTML = `${P_allowable.toLocaleString(undefined, {maximumFractionDigits:0})} <span class="calc-unit">kg</span>`;
+                
+                const isAxialOK = P_allowable >= P_total;
+                const resultEl = document.getElementById('column-check-result');
+                if (isAxialOK) {
+                    resultEl.textContent = 'ผ่าน'; resultEl.className = 'mt-1 font-bold text-2xl p-1 rounded-md text-success-color';
+                } else {
+                    resultEl.textContent = 'ไม่ผ่าน'; resultEl.className = 'mt-1 font-bold text-2xl p-1 rounded-md text-danger-color';
+                }
+                updateUtilizationBar('axial-util-bar', P_total / P_allowable);
+                document.getElementById('column-cross-section-svg').innerHTML = drawCrossSection(selectedColName);
+            }
+            function drawBuildingExample(floors, roofType) {
+                const viewBoxW = 500; const floorHeight = 150; const roofHeight = 100; const totalFloors = Math.max(1, floors); const totalBuildingHeight = (totalFloors * floorHeight) + roofHeight; const viewBoxH = totalBuildingHeight + 50; let floorSVG = '';
+                for (let i = 0; i < totalFloors; i++) { const y = viewBoxH - (i * floorHeight) - floorHeight - 20; floorSVG += `<rect x="100" y="${y}" width="300" height="${floorHeight}" fill="#f8fafc" stroke="#94a3b8" stroke-width="2" /><text x="250" y="${y + floorHeight / 2}" class="dim-text" dominant-baseline="middle">ชั้นที่ ${totalFloors - i}</text>`; }
+                const roofY = viewBoxH - (totalFloors * floorHeight) - floorHeight - 20;
+                const roofSVG = `<path d="M 90 ${roofY} L 250 ${roofY - roofHeight} L 410 ${roofY} Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2" />`;
+                const groundLine = `<rect x="80" y="${viewBoxH-20}" width="340" height="10" fill="#a1a1aa" /><rect x="70" y="${viewBoxH-10}" width="360" height="10" fill="#a1a1aa" />`;
+                return `<svg viewBox="0 0 ${viewBoxW} ${viewBoxH}" xmlns="http://www.w3.org/2000/svg" class="w-full h-full"><title>Building Example</title><style>.dim-text { font-size: 24px; fill: #475569; font-family: 'Sarabun', sans-serif; text-anchor: middle; }</style><text x="250" y="30" class="dim-text" font-weight="bold">ภาพจำลองอาคาร</text>${floorSVG}${roofSVG}${groundLine}</svg>`;
+            }
+            function drawCrossSection(profileName) {
+                const profile = steelProfiles[profileName]; if (!profile) return ''; const { h, b, tw, tf, type } = profile; const isColumn = type === 'column'; const color = isColumn ? "#16a34a" : "#3b82f6"; const bgColor = isColumn ? "#f0fdf4" : "#eff6ff"; const title = isColumn ? "หน้าตัดเสา" : "หน้าตัดคาน"; const viewBoxW = Math.max(b, h) * 1.5; const viewBoxH = viewBoxW; const centerX = viewBoxW / 2; const centerY = viewBoxH / 2; const scale = (viewBoxW * 0.5) / Math.max(b, h); const sh = h * scale; const sb = b * scale; const stw = tw * scale; const stf = tf * scale;
+                const pathData = `M${centerX - sb / 2},${centerY - sh / 2} h${sb} v${stf} h${-sb/2 + stw/2} v${sh - 2*stf} h${-stw} v${-sh + 2*stf} h${-sb/2 + stw/2} Z`;
+                const offset = viewBoxW * 0.04; const textOffset = viewBoxW * 0.07; const lineExt = viewBoxW * 0.01; const fontSize = viewBoxW * 0.045;
+                return `<svg viewBox="0 0 ${viewBoxW} ${viewBoxH}" xmlns="http://www.w3.org/2000/svg" class="w-full h-full"><title>${profileName}</title><style> .dim-line { stroke: #4b5563; stroke-width: 0.8; } .dim-text { font-size: ${fontSize}px; fill: #1f2937; font-family: 'Sarabun', sans-serif; text-anchor: middle; } </style><text x="${centerX}" y="${viewBoxH * 0.08}" class="dim-text" font-weight="bold">${title}: ${profileName}</text><path d="${pathData}" fill="${bgColor}" stroke="${color}" stroke-width="1.5"/><line x1="${centerX - sb/2 - offset}" y1="${centerY - sh/2}" x2="${centerX - sb/2 - offset}" y2="${centerY + sh/2}" class="dim-line" /><line x1="${centerX - sb/2 - offset - lineExt}" y1="${centerY - sh/2}" x2="${centerX - sb/2 - offset + lineExt}" y2="${centerY - sh/2}" class="dim-line" /><line x1="${centerX - sb/2 - offset - lineExt}" y1="${centerY + sh/2}" x2="${centerX - sb/2 - offset + lineExt}" y2="${centerY + sh/2}" class="dim-line" /><text x="${centerX - sb/2 - textOffset}" y="${centerY}" class="dim-text" transform="rotate(-90, ${centerX - sb/2 - textOffset}, ${centerY})" dominant-baseline="middle" text-anchor="middle">h = ${h} mm</text><line x1="${centerX - sb/2}" y1="${centerY - sh/2 - offset}" x2="${centerX + sb/2}" y2="${centerY - sh/2 - offset}" class="dim-line" /><line x1="${centerX - sb/2}" y1="${centerY - sh/2 - offset - lineExt}" x2="${centerX - sb/2}" y2="${centerY - sh/2 - offset + lineExt}" class="dim-line" /><line x1="${centerX + sb/2}" y1="${centerY - sh/2 - offset - lineExt}" x2="${centerX + sb/2}" y2="${centerY - sh/2 - offset + lineExt}" class="dim-line" /><text x="${centerX}" y="${centerY - sh/2 - textOffset}" class="dim-text" dominant-baseline="auto">b = ${b} mm</text></svg>`;
+            }
+
+            beamSelect.addEventListener('change', updateBeamVisuals);
+            columnSelect.addEventListener('change', updateColumnVisuals);
+
+            function generateReportHTML() {
+                const now = new Date();
+                const beamName = beamSelect.value;
+                const colName = columnSelect.value;
+                const beamProfile = steelProfiles[beamName];
+                const colProfile = steelProfiles[colName];
+
+                if (!beamProfile || !colProfile || !calculationParams.M_max) {
+                    return `<p>กรุณาคำนวณก่อนพิมพ์รายงาน</p>`;
+                }
+
+                // Helper to format numbers
+                const f = (num, digits = 2) => num.toLocaleString('th-TH', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+                return `
+                <div style="font-family: 'Sarabun', sans-serif; margin: 2rem; color: #333;">
+                    <style>
+                        body { font-family: 'Sarabun', sans-serif; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 1rem; margin-bottom: 2rem; }
+                        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                        th { background-color: #f2f2f2; font-weight: bold; }
+                        h1, h2, h3 { color: #1e3a8a; border-bottom: 2px solid #1e3a8a; padding-bottom: 0.5rem; margin-top: 2rem; }
+                        .header { text-align: center; margin-bottom: 2rem; }
+                        .footer { text-align: center; margin-top: 3rem; font-size: 0.8rem; color: #777; }
+                        .pass { color: #16a34a; font-weight: bold; }
+                        .fail { color: #dc2626; font-weight: bold; }
+                    </style>
+                    <div class="header">
+                        <h1>รายงานผลการคำนวณเบื้องต้น</h1>
+                        <p>Structural Steel Estimator</p>
+                        <p>วันที่พิมพ์: ${now.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+                    </div>
+
+                    <h2>1.0 ข้อมูลที่ใช้ในการคำนวณ (Input Parameters)</h2>
+                    <table>
+                        <tr><th>รายการ</th><th>ค่า</th><th>หน่วย</th></tr>
+                        <tr><td>ความยาวช่วงคาน (L)</td><td>${f(lastInputs.span)}</td><td>m</td></tr>
+                        <tr><td>ความสูงเสา (H)</td><td>${f(lastInputs.colHeight)}</td><td>m</td></tr>
+                        <tr><td>ระยะห่างคาน (B)</td><td>${f(lastInputs.tribWidth)}</td><td>m</td></tr>
+                        <tr><td>จำนวนชั้นที่คานรับ</td><td>${lastInputs.numFloors.toLocaleString('th-TH')}</td><td>ชั้น</td></tr>
+                        <tr><td>น้ำหนักพื้นและวัสดุปิดผิว (SDL)</td><td>${f(lastInputs.sdl, 0)}</td><td>kg/m²</td></tr>
+                        <tr><td>น้ำหนักบรรทุกจร (LL)</td><td>${f(lastInputs.liveLoad, 0)} (${lastInputs.liveLoadText})</td><td>kg/m²</td></tr>
+                        <tr><td>เกรดเหล็ก</td><td colspan="2">${lastInputs.FyText}</td></tr>
+                        <tr><td>ประเภทหลังคา</td><td colspan="2">${lastInputs.roofTypeText}</td></tr>
+                        <tr><td>ค่า K ของเสา</td><td colspan="2">${f(lastInputs.K)} (${lastInputs.KText})</td></tr>
+                    </table>
+
+                    <h2>2.0 ผลการตรวจสอบคาน (Beam Check)</h2>
+                    <table>
+                        <tr><th colspan="3">หน้าตัดที่เลือก: ${beamName}</th></tr>
+                        <tr><td>Moment (M<sub>max</sub>)</td><td>${f(calculationParams.M_max, 0)} kg-m</td><td class="${(document.getElementById('bending-check-result').textContent === 'ผ่าน') ? 'pass' : 'fail'}">${document.getElementById('bending-check-result').textContent}</td></tr>
+                        <tr><td>Shear (V<sub>max</sub>)</td><td>${f(calculationParams.V_max, 0)} kg</td><td class="${(document.getElementById('shear-check-result').textContent === 'ผ่าน') ? 'pass' : 'fail'}">${document.getElementById('shear-check-result').textContent}</td></tr>
+                        <tr><td>Deflection (&delta;<sub>actual</sub>)</td><td>${document.getElementById('deflection-actual').textContent.replace('cm', '').trim()} cm</td><td class="${(document.getElementById('deflection-check-result').textContent === 'ผ่าน') ? 'pass' : 'fail'}">${document.getElementById('deflection-check-result').textContent}</td></tr>
+                        <tr><td><b>ผลโดยรวม</b></td><td colspan="2" class="${(document.getElementById('beam-check-overall').textContent === 'ผ่าน') ? 'pass' : 'fail'}"><b>${document.getElementById('beam-check-overall').textContent}</b></td></tr>
+                    </table>
+
+                    <h2>3.0 ผลการตรวจสอบเสา (Column Check)</h2>
+                    <table>
+                        <tr><th colspan="3">หน้าตัดที่เลือก: ${colName}</th></tr>
+                        <tr><td>Axial Load (P<sub>u</sub>)</td><td>${f(calculationParams.P_total, 0)} kg</td><td></td></tr>
+                        <tr><td>Allowable Load (P<sub>allow</sub>)</td><td>${document.getElementById('allowable-axial-load').textContent.replace('kg', '').trim()} kg</td><td></td></tr>
+                        <tr><td><b>ผลโดยรวม</b></td><td colspan="2" class="${(document.getElementById('column-check-result').textContent === 'ผ่าน') ? 'pass' : 'fail'}"><b>${document.getElementById('column-check-result').textContent}</b></td></tr>
+                    </table>
+
+                    <div class="footer">
+                        <p><b>ข้อควรระวัง:</b> รายงานนี้เป็นผลจากการประมาณการเบื้องต้นเท่านั้น</p>
+                        <p>ห้ามนำไปใช้อ้างอิงในการก่อสร้างจริงโดยไม่ผ่านการตรวจสอบและรับรองจากวิศวกรผู้ออกแบบ</p>
+                    </div>
+                </div>
+            `;
+            }
+            
+            printButton.addEventListener('click', () => {
+                if (!calculationParams.M_max) {
+                    alert('กรุณากดคำนวณก่อนทำการพิมพ์รายงาน');
+                    return;
+                }
+                const reportContent = generateReportHTML();
+                document.getElementById('print-report-container').innerHTML = reportContent;
+                setTimeout(() => window.print(), 100);
+            });
+        });
+    </script>
+</body>
+</html>
